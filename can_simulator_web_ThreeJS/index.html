@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>CAN Bus Intrusion Detection - Simulation 3D</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        /* Styles d'urgence pour éviter le flash */
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; }
+        #loading { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); color: white; z-index: 1000; background: rgba(0,0,0,0.8); padding: 20px; border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div id="loading">🚗 Chargement de la simulation 3D...</div>
+    
+    <div class="container">
+        <!-- Sidebar Controls -->
+        <div class="sidebar">
+            <div class="header">
+                <h1>🚗 CAN Bus Simulator</h1>
+                <p>Détection d'intrusions en temps réel</p>
+            </div>
+
+            <!-- Status Panel -->
+            <div class="panel status-panel">
+                <h3>📡 État du système</h3>
+                <div class="status-item">
+                    <span class="label">CAN Bus:</span>
+                    <span class="value" id="can-status">🟢 Connecté</span>
+                </div>
+                <div class="status-item">
+                    <span class="label">Modèle:</span>
+                    <span class="value" id="model-status">✅ Chargé</span>
+                </div>
+                <div class="status-item">
+                    <span class="label">Trames/s:</span>
+                    <span class="value" id="frame-rate">0</span>
+                </div>
+                <div class="status-item">
+                    <span class="label">Dernière alerte:</span>
+                    <span class="value" id="last-alert">-</span>
+                </div>
+            </div>
+
+            <!-- Vehicle Controls -->
+            <div class="panel control-panel">
+                <h3>🎮 Commandes véhicule</h3>
+                <div class="control-group">
+                    <button id="btn-start" class="btn btn-success">▶️ Démarrer</button>
+                    <button id="btn-stop" class="btn btn-danger">⏹️ Arrêter</button>
+                </div>
+                <div class="control-group">
+                    <label>Vitesse: <span id="speed-value">60</span> km/h</label>
+                    <input type="range" id="speed-control" min="0" max="180" value="60" step="5">
+                </div>
+                <div class="control-group">
+                    <label>Angle de direction: <span id="angle-value">0</span>°</label>
+                    <input type="range" id="angle-control" min="-35" max="35" value="0" step="5">
+                </div>
+                <div class="control-group">
+                    <label>RPM moteur: <span id="rpm-value">2000</span></label>
+                    <input type="range" id="rpm-control" min="0" max="7000" value="2000" step="100">
+                </div>
+            </div>
+
+            <!-- Attack Simulator -->
+            <div class="panel attack-panel">
+                <h3>⚠️ Simulation d'attaques</h3>
+                <div class="attack-buttons">
+                    <button class="attack-btn dos" data-attack="dos">💥 DoS Attack</button>
+                    <button class="attack-btn fuzzing" data-attack="fuzzing">🎲 Fuzzing</button>
+                    <button class="attack-btn replay" data-attack="replay">🔄 Replay Attack</button>
+                    <button class="attack-btn spoofing" data-attack="spoofing">🎭 Spoofing</button>
+                </div>
+                <div class="control-group">
+                    <label>Fréquence attaque (Hz):</label>
+                    <input type="range" id="attack-freq" min="1" max="100" value="10">
+                    <span id="freq-value">10</span> Hz
+                </div>
+            </div>
+
+            <!-- Metrics Panel -->
+            <div class="panel metrics-panel">
+                <h3>📊 Statistiques</h3>
+                <div class="metric">
+                    <span>✅ Normales:</span>
+                    <span id="normal-count">0</span>
+                </div>
+                <div class="metric">
+                    <span>⚠️ Attaques:</span>
+                    <span id="attack-count">0</span>
+                </div>
+                <div class="metric">
+                    <span>🎯 Précision:</span>
+                    <span id="accuracy">100</span>%
+                </div>
+                <div class="metric">
+                    <span>⏱️ Temps réponse:</span>
+                    <span id="response-time">0</span> ms
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- 3D View -->
+            <div class="viewer-3d">
+                <canvas id="canvas-3d"></canvas>
+                <div class="dashboard-overlay">
+                    <div class="dashboard-gauge speed-gauge">
+                        <svg viewBox="0 0 200 100">
+                            <path d="M20,90 A80,80 0 0,1 180,90" fill="none" stroke="#333" stroke-width="15"/>
+                            <path id="speed-needle" d="M100,90 L100,30" stroke="#ff4444" stroke-width="3"/>
+                            <circle cx="100" cy="90" r="8" fill="#ff4444"/>
+                        </svg>
+                        <div class="gauge-value" id="gauge-speed">0</div>
+                        <div class="gauge-label">km/h</div>
+                    </div>
+                    <div class="dashboard-gauge rpm-gauge">
+                        <svg viewBox="0 0 200 100">
+                            <path d="M20,90 A80,80 0 0,1 180,90" fill="none" stroke="#333" stroke-width="15"/>
+                            <path id="rpm-needle" d="M100,90 L100,30" stroke="#00ff44" stroke-width="3"/>
+                            <circle cx="100" cy="90" r="8" fill="#00ff44"/>
+                        </svg>
+                        <div class="gauge-value" id="gauge-rpm">0</div>
+                        <div class="gauge-label">RPM</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CAN Messages Log -->
+            <div class="log-panel">
+                <div class="log-header">
+                    <h3>📝 Messages CAN en temps réel</h3>
+                    <button id="clear-log" class="btn-small">Effacer</button>
+                </div>
+                <div id="can-log" class="log-content">
+                    <div class="log-entry info">🚀 Simulation démarrée...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+            }
+        }
+    </script>
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
